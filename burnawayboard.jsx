@@ -128,7 +128,7 @@ const ZONES = [
 const ALLOWED_ZONE_IDS = new Set(ZONES.map((z) => z.id));
 const STYLE_A_SINGLE_GROUPED_IDS = new Set(['crown', 'rim', 'bottom']);
 const STYLE_A_SINGLE_LOCKED_WHITE_IDS = new Set(['middle', 'swags']);
-const MAGNIFIER_ZOOM_LEVELS = [2, 3, 4];
+const VIEWER_ZOOM_LEVELS = [1, 1.5, 2, 2.5, 3];
 
 const FONT_LINK_HREF =
   'https://fonts.googleapis.com/css2?family=Caveat:wght@600;700&family=Dancing+Script:wght@600;700&family=Fredoka:wght@500;600&family=Great+Vibes&family=Pacifico&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500&family=Quicksand:wght@500;600;700&family=Sacramento&display=swap';
@@ -181,25 +181,6 @@ function getPaleBaseColor(pipingHex) {
     return WHITE_HEX;
   }
   return tintWithWhite(pipingHex, 0.68);
-}
-
-/** Prefixes internal SVG defs IDs so the magnifier loupe SVG never collides with main viewer gradients/masks */
-function prefixSvgIds(markup, prefix) {
-  const ids = Array.from(
-    new Set(Array.from(String(markup || '').matchAll(/\bid="([^"]+)"/g), (m) => m[1]))
-  );
-  let out = String(markup || '');
-  for (const id of ids) {
-    const next = `${prefix}${id}`;
-    out = out
-      .split(`id="${id}"`)
-      .join(`id="${next}"`)
-      .split(`url(#${id})`)
-      .join(`url(#${next})`)
-      .split(`href="#${id}"`)
-      .join(`href="#${next}"`);
-  }
-  return out;
 }
 
 const PALE_PALETTE_NAMES = Object.fromEntries(
@@ -590,6 +571,7 @@ function renderShellUnits(pts, size, color) {
     )
     .join('');
 }
+
 /** 2. Rope Border (#17 Open Star Nozzle) */
 function renderRopeUnits(pts, size, color) {
   const dark = shadeHex(color, -22);
@@ -1528,12 +1510,24 @@ export default function BurnAwayBoard() {
   const [isBurning, setIsBurning] = useState(false);
   const [toasts, setToasts] = useState([]);
 
-  // Vector Magnifier Loupe State
-  const [magnifierEnabled, setMagnifierEnabled] = useState(false);
-  const [magnifierZoom, setMagnifierZoom] = useState(2);
-  const [magnifier, setMagnifier] = useState(null);
+  // Whole-Cake Viewer Zoom State
+  const [zoomControlsOpen, setZoomControlsOpen] = useState(false);
+  const [viewerZoom, setViewerZoom] = useState(1);
+
+  const zoomIndex = Math.max(0, VIEWER_ZOOM_LEVELS.indexOf(viewerZoom));
+  const canZoomOut = zoomIndex > 0;
+  const canZoomIn = zoomIndex < VIEWER_ZOOM_LEVELS.length - 1;
+
+  const handleZoomOut = () => {
+    setViewerZoom(VIEWER_ZOOM_LEVELS[Math.max(0, zoomIndex - 1)]);
+  };
+
+  const handleZoomIn = () => {
+    setViewerZoom(VIEWER_ZOOM_LEVELS[Math.min(VIEWER_ZOOM_LEVELS.length - 1, zoomIndex + 1)]);
+  };
 
   const priceWrapRef = useRef(null);
+  const viewportRef = useRef(null);
   const boardStageRef = useRef(null);
   const canvasRef = useRef(null);
   const strokesRef = useRef([]);
@@ -1603,6 +1597,17 @@ export default function BurnAwayBoard() {
     };
   }, []);
 
+  // Keep zoomed cake centered inside the scrollable viewer when zoom or view mode changes
+  useEffect(() => {
+    const vp = viewportRef.current;
+    if (!vp) return undefined;
+    const frameId = requestAnimationFrame(() => {
+      vp.scrollLeft = Math.max(0, (vp.scrollWidth - vp.clientWidth) / 2);
+      vp.scrollTop = Math.max(0, (vp.scrollHeight - vp.clientHeight) / 2);
+    });
+    return () => cancelAnimationFrame(frameId);
+  }, [viewerZoom, state.viewMode]);
+
   // ---------- Canvas Sketch Redraw & Resize ----------
 
   const redrawCanvas = useCallback(() => {
@@ -1657,7 +1662,7 @@ export default function BurnAwayBoard() {
     const ro = new ResizeObserver(() => redrawCanvas());
     ro.observe(stage);
     return () => ro.disconnect();
-  }, [redrawCanvas, state.viewMode]);
+  }, [redrawCanvas, state.viewMode, viewerZoom]);
 
   const getNormalizedPoint = (e) => {
     const canvas = canvasRef.current;
@@ -2091,49 +2096,16 @@ export default function BurnAwayBoard() {
     stopBurnAnimation();
     strokesRef.current = [];
     setStrokeCount(0);
-    setMagnifier(null);
+    setViewerZoom(1);
+    setZoomControlsOpen(false);
     setState(createDefaultState());
     redrawCanvas();
     pushToast('Design reset to defaults');
   };
 
-  // ---------- SVG Interaction & Vector Magnifier Delegation ----------
+  // ---------- SVG Interaction Delegation ----------
 
-  const handleToggleMagnifier = () => {
-    setMagnifierEnabled((prev) => {
-      const next = !prev;
-      if (next) {
-        setState((s) => (s.tool === 'fill' ? s : { ...s, tool: 'fill' }));
-      } else {
-        setMagnifier(null);
-      }
-      return next;
-    });
-  };
-
-  const handleSvgMouseMove = (view, e) => {
-    if (magnifierEnabled && state.tool === 'fill') {
-      const svgEl = e.currentTarget;
-      const stageEl = boardStageRef.current;
-      if (svgEl && stageEl) {
-        const svgRect = svgEl.getBoundingClientRect();
-        const stageRect = stageEl.getBoundingClientRect();
-        const svgX = Math.max(0, Math.min(360, ((e.clientX - svgRect.left) / Math.max(1, svgRect.width)) * 360));
-        const svgY = Math.max(0, Math.min(360, ((e.clientY - svgRect.top) / Math.max(1, svgRect.height)) * 360));
-        setMagnifier({
-          view,
-          svgX,
-          svgY,
-          stageX: e.clientX - stageRect.left,
-          stageY: e.clientY - stageRect.top,
-          stageW: stageRect.width,
-          stageH: stageRect.height,
-        });
-      }
-    } else if (magnifier) {
-      setMagnifier(null);
-    }
-
+  const handleSvgMouseMove = (e) => {
     if (state.tool !== 'fill') {
       if (hoverZoneLabel) setHoverZoneLabel('');
       return;
@@ -2154,7 +2126,6 @@ export default function BurnAwayBoard() {
 
   const handleSvgMouseLeave = () => {
     setHoverZoneLabel('');
-    setMagnifier(null);
   };
 
   const handleSvgClick = (e) => {
@@ -2349,8 +2320,6 @@ export default function BurnAwayBoard() {
 
   const topSvgInner = useMemo(() => buildTopViewInnerSvg(state), [state]);
   const sideSvgInner = useMemo(() => buildSideViewInnerSvg(state), [state]);
-  const magTopSvgInner = useMemo(() => prefixSvgIds(topSvgInner, 'magTop_'), [topSvgInner]);
-  const magSideSvgInner = useMemo(() => prefixSvgIds(sideSvgInner, 'magSide_'), [sideSvgInner]);
 
   // Kept in codebase for future use / programmatic trigger
   const handleDownloadPng = async () => {
@@ -2927,39 +2896,11 @@ export default function BurnAwayBoard() {
 
   const daysInSelectedMonth = getDaysInMonth(state.calendar.year, state.calendar.month);
 
-  // Compute loupe position and zoomed viewBox when hovering with Magnify enabled
-  const loupeSize = 156;
-  const loupeRender = useMemo(() => {
-    if (!magnifierEnabled || !magnifier || state.tool !== 'fill') return null;
-    const viewSpan = 360 / magnifierZoom;
-    const vbX = Math.max(0, Math.min(360 - viewSpan, magnifier.svgX - viewSpan / 2));
-    const vbY = Math.max(0, Math.min(360 - viewSpan, magnifier.svgY - viewSpan / 2));
-
-    const pad = 16;
-    let left = magnifier.stageX + 20;
-    let top = magnifier.stageY - loupeSize - 16;
-    if (left + loupeSize + 8 > magnifier.stageW) {
-      left = Math.max(8, magnifier.stageX - loupeSize - 20);
-    }
-    if (top < 8) {
-      top = Math.min(Math.max(8, magnifier.stageH - loupeSize - 8), magnifier.stageY + pad);
-    }
-
-    return {
-      left,
-      top,
-      viewBox: `${vbX.toFixed(1)} ${vbY.toFixed(1)} ${viewSpan.toFixed(1)} ${viewSpan.toFixed(1)}`,
-      svgMarkup: magnifier.view === 'top' ? magTopSvgInner : magSideSvgInner,
-      label: magnifier.view === 'top' ? 'Top View' : 'Side View',
-    };
-  }, [magnifierEnabled, magnifier, magnifierZoom, state.tool, magTopSvgInner, magSideSvgInner]);
-
   return (
     <div className="min-h-screen flex flex-col bg-porcelain text-espresso antialiased">
       <style>{`
         .paint-zone { cursor: pointer; transition: filter 0.14s ease, opacity 0.14s ease; }
         .mode-fill .paint-zone:hover { filter: drop-shadow(0 0 3.5px rgba(200, 109, 81, 0.92)) brightness(1.03); }
-        .mode-magnify .paint-zone { cursor: zoom-in; }
         .board-grid {
           background-color: #FCF9F5;
           background-image: radial-gradient(#E2D7C8 1px, transparent 1px);
@@ -3048,7 +2989,7 @@ export default function BurnAwayBoard() {
 
         {/* Studio Workbench: Step 3 (Left) | Cake Viewer (Center) | Swatches (Right) */}
         <section className="relative z-20 max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-3 space-y-2.5">
-          {/* Compact Viewer Toolbar + Magnifier Controls */}
+          {/* Compact Viewer Toolbar */}
           <div className="bg-white rounded-xl border border-sand px-2.5 py-1.5 shadow-sm flex flex-wrap items-center justify-between gap-2">
             <div className="inline-flex rounded-lg bg-cream p-0.5 border border-sand/80" role="group">
               {[
@@ -3071,67 +3012,26 @@ export default function BurnAwayBoard() {
               ))}
             </div>
 
-            <div className="flex flex-wrap items-center gap-1.5">
-              <div className="inline-flex items-center gap-0.5 rounded-lg bg-cream p-0.5 border border-sand/80" role="group">
-                {[
-                  { id: 'fill', label: 'Fill', Icon: PaintBucket },
-                  { id: 'pen', label: 'Draw', Icon: PenTool },
-                  { id: 'eraser', label: 'Eraser', Icon: Eraser },
-                ].map(({ id, label, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    onClick={() => {
-                      if (id !== 'fill') setMagnifier(null);
-                      setState((prev) => ({ ...prev, tool: id }));
-                    }}
-                    className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition ${
-                      state.tool === id
-                        ? 'bg-terracotta text-white'
-                        : 'text-taupe hover:text-espresso'
-                    }`}
-                  >
-                    <Icon className="w-3 h-3" />
-                    <span>{label}</span>
-                  </button>
-                ))}
-              </div>
-
-              {/* Magnifier Loupe Toggle + Zoom Levels */}
-              <div className="inline-flex items-center gap-0.5 rounded-lg bg-cream p-0.5 border border-sand/80">
+            <div className="inline-flex items-center gap-0.5 rounded-lg bg-cream p-0.5 border border-sand/80" role="group">
+              {[
+                { id: 'fill', label: 'Fill', Icon: PaintBucket },
+                { id: 'pen', label: 'Draw', Icon: PenTool },
+                { id: 'eraser', label: 'Eraser', Icon: Eraser },
+              ].map(({ id, label, Icon }) => (
                 <button
+                  key={id}
                   type="button"
-                  aria-pressed={magnifierEnabled}
-                  onClick={handleToggleMagnifier}
-                  title="Hover over the cake preview to inspect piping details up close"
+                  onClick={() => setState((prev) => ({ ...prev, tool: id }))}
                   className={`inline-flex items-center gap-1 px-2 py-1 rounded-md text-[11px] font-semibold transition ${
-                    magnifierEnabled
-                      ? 'bg-espresso text-white shadow-sm'
+                    state.tool === id
+                      ? 'bg-terracotta text-white'
                       : 'text-taupe hover:text-espresso'
                   }`}
                 >
-                  <ZoomIn className="w-3 h-3" />
-                  <span>Magnify</span>
+                  <Icon className="w-3 h-3" />
+                  <span>{label}</span>
                 </button>
-                {magnifierEnabled && (
-                  <div className="inline-flex items-center gap-0.5 pl-0.5 border-l border-sand/80">
-                    {MAGNIFIER_ZOOM_LEVELS.map((lvl) => (
-                      <button
-                        key={lvl}
-                        type="button"
-                        onClick={() => setMagnifierZoom(lvl)}
-                        className={`px-1.5 py-1 rounded-md text-[10px] font-mono font-bold transition ${
-                          magnifierZoom === lvl
-                            ? 'bg-terracotta text-white'
-                            : 'text-taupe hover:text-espresso'
-                        }`}
-                      >
-                        {lvl}×
-                      </button>
-                    ))}
-                  </div>
-                )}
-              </div>
+              ))}
             </div>
 
             <div className="flex items-center gap-1.5">
@@ -3501,7 +3401,7 @@ export default function BurnAwayBoard() {
               </div>
             </aside>
 
-            {/* CENTER COLUMN: CAKE PREVIEWER + VECTOR MAGNIFIER LOUPE */}
+            {/* CENTER COLUMN: CAKE PREVIEWER + TOP-LEFT WHOLE-CAKE ZOOM */}
             <div className="order-1 xl:order-2 bg-white rounded-2xl border border-sand shadow-sm overflow-hidden flex flex-col min-w-0">
               {/* Mini Status Strip */}
               <div className="px-3 py-1.5 bg-cream/60 border-b border-sand flex flex-wrap items-center justify-between gap-1.5 text-[11px]">
@@ -3531,131 +3431,143 @@ export default function BurnAwayBoard() {
                 </div>
               </div>
 
-              {/* SVG Canvas Stage */}
-              <div
-                ref={boardStageRef}
-                onMouseLeave={handleSvgMouseLeave}
-                className={`relative board-grid px-2 py-3 sm:px-4 sm:py-4 select-none flex-1 flex items-center justify-center min-h-[290px] sm:min-h-[340px] ${
-                  state.tool === 'fill' ? 'mode-fill' : ''
-                } ${magnifierEnabled && state.tool === 'fill' ? 'mode-magnify' : ''}`}
-              >
+              {/* SVG Canvas Stage with Top-Left Zoom Controls ("-" and "+") */}
+              <div className="relative board-grid select-none flex-1 flex flex-col min-h-[290px] sm:min-h-[340px] max-h-[520px] overflow-hidden">
+                {/* Top-Left Magnifier / Zoom Control Buttons ("-" and "+") */}
+                <div className="absolute top-2 left-2 z-30 flex items-center gap-1 rounded-xl bg-white/95 backdrop-blur-sm border border-sand p-1 shadow-md">
+                  <button
+                    type="button"
+                    aria-expanded={zoomControlsOpen}
+                    aria-label="Toggle zoom buttons"
+                    title="Zoom cake preview"
+                    onClick={() => setZoomControlsOpen((prev) => !prev)}
+                    className={`inline-flex items-center justify-center p-1.5 rounded-lg transition ${
+                      zoomControlsOpen || viewerZoom > 1
+                        ? 'bg-espresso text-white'
+                        : 'text-espresso hover:bg-cream'
+                    }`}
+                  >
+                    <ZoomIn className="w-3.5 h-3.5 shrink-0" />
+                  </button>
+
+                  {zoomControlsOpen && (
+                    <div className="inline-flex items-center gap-0.5 pl-1 border-l border-sand/80">
+                      <button
+                        type="button"
+                        aria-label="Zoom out"
+                        title="Zoom out"
+                        disabled={!canZoomOut}
+                        onClick={handleZoomOut}
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-sm font-bold text-espresso hover:bg-cream transition disabled:opacity-35 disabled:cursor-not-allowed"
+                      >
+                        -
+                      </button>
+                      <button
+                        type="button"
+                        aria-label="Zoom in"
+                        title="Zoom in"
+                        disabled={!canZoomIn}
+                        onClick={handleZoomIn}
+                        className="w-7 h-7 inline-flex items-center justify-center rounded-lg text-sm font-bold text-espresso hover:bg-cream transition disabled:opacity-35 disabled:cursor-not-allowed"
+                      >
+                        +
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {/* Hover Zone Pill */}
                 <div
-                  className={`pointer-events-none transition-opacity duration-150 absolute top-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-espresso/90 text-porcelain text-[10px] font-semibold shadow-md whitespace-nowrap ${
+                  className={`pointer-events-none transition-opacity duration-150 absolute bottom-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-espresso/90 text-porcelain text-[10px] font-semibold shadow-md whitespace-nowrap ${
                     hoverZoneLabel && state.tool === 'fill' ? 'opacity-100' : 'opacity-0'
                   }`}
                 >
                   Click to paint {hoverZoneLabel || 'Cake Base'} → {state.activeColorName}
                 </div>
 
-                {magnifierEnabled && state.tool === 'fill' && !loupeRender && (
-                  <div className="pointer-events-none absolute bottom-2 left-1/2 -translate-x-1/2 z-20 px-2.5 py-0.5 rounded-full bg-white/90 border border-sand text-taupe text-[10px] font-semibold shadow-sm whitespace-nowrap">
-                    Hover over cake to magnify ({magnifierZoom}×) • Click to paint
-                  </div>
-                )}
-
-                <div
-                  className={`w-full grid gap-2 sm:gap-4 items-center justify-items-center relative z-0 ${
-                    state.viewMode === 'dual' ? 'grid-cols-2' : 'grid-cols-1'
-                  }`}
-                >
-                  {state.viewMode !== 'side' && (
-                    <div className="w-full flex flex-col items-center min-w-0">
-                      <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.14em] text-taupe mb-0.5">
-                        Top View
-                      </span>
-                      <div
-                        className={`w-full aspect-square flex items-center justify-center ${
-                          state.viewMode === 'dual'
-                            ? 'max-w-[180px] sm:max-w-[240px] lg:max-w-[270px]'
-                            : 'max-w-[230px] sm:max-w-[290px] lg:max-w-[320px]'
-                        }`}
-                      >
-                        <svg
-                          viewBox="0 0 360 360"
-                          className="w-full h-full overflow-visible"
-                          onMouseMove={(e) => handleSvgMouseMove('top', e)}
-                          onMouseLeave={handleSvgMouseLeave}
-                          onClick={handleSvgClick}
-                          dangerouslySetInnerHTML={{ __html: topSvgInner }}
-                        />
-                      </div>
-                    </div>
-                  )}
-
-                  {state.viewMode !== 'top' && (
-                    <div className="w-full flex flex-col items-center min-w-0">
-                      <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.14em] text-taupe mb-0.5">
-                        Side Elevation
-                      </span>
-                      <div
-                        className={`w-full aspect-square flex items-center justify-center ${
-                          state.viewMode === 'dual'
-                            ? 'max-w-[180px] sm:max-w-[240px] lg:max-w-[270px]'
-                            : 'max-w-[230px] sm:max-w-[290px] lg:max-w-[320px]'
-                        }`}
-                      >
-                        <svg
-                          viewBox="0 0 360 360"
-                          className="w-full h-full overflow-visible"
-                          onMouseMove={(e) => handleSvgMouseMove('side', e)}
-                          onMouseLeave={handleSvgMouseLeave}
-                          onClick={handleSvgClick}
-                          dangerouslySetInnerHTML={{ __html: sideSvgInner }}
-                        />
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                {/* Vector Magnifier Loupe Overlay */}
-                {loupeRender && (
+                {/* Scrollable Whole-Cake Zoom Viewport */}
+                <div ref={viewportRef} className="flex-1 overflow-auto flex">
                   <div
-                    aria-hidden="true"
+                    ref={boardStageRef}
+                    onMouseLeave={handleSvgMouseLeave}
                     style={{
-                      width: `${loupeSize}px`,
-                      height: `${loupeSize}px`,
-                      left: `${loupeRender.left}px`,
-                      top: `${loupeRender.top}px`,
+                      width: `${viewerZoom * 100}%`,
+                      minWidth: `${viewerZoom * 100}%`,
+                      minHeight: `${viewerZoom * 100}%`,
                     }}
-                    className="pointer-events-none absolute z-30 rounded-full border-2 border-terracotta bg-[#FCF9F5] shadow-[0_12px_30px_rgba(43,38,35,0.28)] overflow-hidden ring-4 ring-white/85"
+                    className={`relative m-auto px-2 py-3 sm:px-4 sm:py-4 flex items-center justify-center transition-[width,min-width,min-height] duration-200 ${
+                      state.tool === 'fill' ? 'mode-fill' : ''
+                    }`}
                   >
-                    <svg
-                      viewBox={loupeRender.viewBox}
-                      className="w-full h-full"
-                      dangerouslySetInnerHTML={{ __html: loupeRender.svgMarkup }}
-                    />
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="w-4 h-px bg-terracotta/65" />
-                    </div>
-                    <div className="absolute inset-0 flex items-center justify-center">
-                      <div className="h-4 w-px bg-terracotta/65" />
-                    </div>
-                    <div className="absolute top-1.5 left-1/2 -translate-x-1/2 px-2 py-0.5 rounded-full bg-espresso/85 text-porcelain text-[9px] font-mono font-bold whitespace-nowrap">
-                      {loupeRender.label} • {magnifierZoom}×
-                    </div>
-                    {hoverZoneLabel && (
-                      <div className="absolute bottom-1.5 left-1/2 -translate-x-1/2 max-w-[132px] truncate px-2 py-0.5 rounded-full bg-white/95 border border-sand text-espresso text-[9px] font-semibold shadow-sm">
-                        {hoverZoneLabel}
-                      </div>
-                    )}
-                  </div>
-                )}
+                    <div
+                      className={`w-full grid gap-2 sm:gap-4 items-center justify-items-center relative z-0 ${
+                        state.viewMode === 'dual' ? 'grid-cols-2' : 'grid-cols-1'
+                      }`}
+                    >
+                      {state.viewMode !== 'side' && (
+                        <div className="w-full flex flex-col items-center min-w-0">
+                          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.14em] text-taupe mb-0.5">
+                            Top View
+                          </span>
+                          <div
+                            style={{
+                              maxWidth: `${(state.viewMode === 'dual' ? 270 : 320) * viewerZoom}px`,
+                            }}
+                            className="w-full aspect-square flex items-center justify-center"
+                          >
+                            <svg
+                              viewBox="0 0 360 360"
+                              className="w-full h-full overflow-visible"
+                              onMouseMove={handleSvgMouseMove}
+                              onMouseLeave={handleSvgMouseLeave}
+                              onClick={handleSvgClick}
+                              dangerouslySetInnerHTML={{ __html: topSvgInner }}
+                            />
+                          </div>
+                        </div>
+                      )}
 
-                {/* Freehand Sketch Overlay Canvas */}
-                <canvas
-                  ref={canvasRef}
-                  onPointerDown={handleCanvasPointerDown}
-                  onPointerMove={handleCanvasPointerMove}
-                  onPointerUp={handleCanvasPointerUp}
-                  onPointerCancel={handleCanvasPointerUp}
-                  className={`absolute inset-0 w-full h-full z-10 touch-none ${
-                    state.tool === 'fill'
-                      ? 'pointer-events-none'
-                      : state.tool === 'eraser'
-                        ? 'cursor-cell'
-                        : 'cursor-crosshair'
-                  }`}
-                />
+                      {state.viewMode !== 'top' && (
+                        <div className="w-full flex flex-col items-center min-w-0">
+                          <span className="text-[9px] sm:text-[10px] font-bold uppercase tracking-[0.14em] text-taupe mb-0.5">
+                            Side Elevation
+                          </span>
+                          <div
+                            style={{
+                              maxWidth: `${(state.viewMode === 'dual' ? 270 : 320) * viewerZoom}px`,
+                            }}
+                            className="w-full aspect-square flex items-center justify-center"
+                          >
+                            <svg
+                              viewBox="0 0 360 360"
+                              className="w-full h-full overflow-visible"
+                              onMouseMove={handleSvgMouseMove}
+                              onMouseLeave={handleSvgMouseLeave}
+                              onClick={handleSvgClick}
+                              dangerouslySetInnerHTML={{ __html: sideSvgInner }}
+                            />
+                          </div>
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Freehand Sketch Overlay Canvas */}
+                    <canvas
+                      ref={canvasRef}
+                      onPointerDown={handleCanvasPointerDown}
+                      onPointerMove={handleCanvasPointerMove}
+                      onPointerUp={handleCanvasPointerUp}
+                      onPointerCancel={handleCanvasPointerUp}
+                      className={`absolute inset-0 w-full h-full z-10 touch-none ${
+                        state.tool === 'fill'
+                          ? 'pointer-events-none'
+                          : state.tool === 'eraser'
+                            ? 'cursor-cell'
+                            : 'cursor-crosshair'
+                      }`}
+                    />
+                  </div>
+                </div>
               </div>
 
               {/* Burn Away Slider + Zone Fill Chips */}
@@ -3990,7 +3902,7 @@ export default function BurnAwayBoard() {
                         <select
                           value={state.calendar.day}
                           onChange={(e) => updateCalendar({ day: Number(e.target.value) })}
-                          className="w-full px-2 py-1.5 rounded-lg border border-sand bg-white text-xs font-mono font-semibold text-espresso focus:outline-none focus:border-terracotta"
+                          className="w-full px-2.5 py-1.5 rounded-lg border border-sand bg-white text-xs font-mono font-semibold text-espresso focus:outline-none focus:border-terracotta"
                         >
                           {Array.from({ length: daysInSelectedMonth }, (_, i) => i + 1).map((d) => (
                             <option key={d} value={d}>
