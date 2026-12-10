@@ -1,20 +1,15 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
 import {
   ChevronDown,
-  ClipboardList,
   Copy,
   Download,
   Eraser,
-  Flame,
   Lock,
   PaintBucket,
   PenTool,
   RotateCcw,
   ShoppingCart,
-  Wallet,
 } from 'lucide-react';
-
 
 const SIZES = {
   round: [
@@ -2844,8 +2839,7 @@ export default function BurnAwayBoard() {
     }
   };
 
-  
-const handleAddToWixCart = () => {
+  const handleAddToWixCart = () => {
     if (window.parent === window) {
       pushToast('Open this Draw Board on your Wix site to add directly to cart.');
       return;
@@ -2885,8 +2879,8 @@ const handleAddToWixCart = () => {
     pushToast('Sending custom cake to your Wix Cart…');
   };
 
-  
   const daysInSelectedMonth = getDaysInMonth(state.calendar.year, state.calendar.month);
+
   return (
     <div className="min-h-screen flex flex-col bg-porcelain text-espresso antialiased">
       <style>{`
@@ -2914,33 +2908,6 @@ const handleAddToWixCart = () => {
             </div>
 
             <div className="flex flex-wrap items-center justify-end gap-2 ml-auto">
-              <nav
-                aria-label="Primary sections"
-                className="inline-flex items-end gap-1 border-b border-sand shrink-0"
-              >
-                <Link
-                  to="/"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-t-lg border-x border-t border-sand/80 bg-cream/80 hover:bg-terracotta-soft hover:text-terracotta text-espresso/80 text-[11px] font-bold transition whitespace-nowrap"
-                >
-                  <ClipboardList className="w-3 h-3 text-terracotta shrink-0" strokeWidth={2.2} />
-                  <span>Ledger</span>
-                </Link>
-                <Link
-                  to="/money-out"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-t-lg border-x border-t border-sand/80 bg-cream/80 hover:bg-terracotta-soft hover:text-terracotta text-espresso/80 text-[11px] font-bold transition whitespace-nowrap"
-                >
-                  <Wallet className="w-3 h-3 text-terracotta shrink-0" strokeWidth={2.2} />
-                  <span>Money Out</span>
-                </Link>
-                <span
-                  aria-current="page"
-                  className="inline-flex items-center gap-1 sm:gap-1.5 px-2 sm:px-3 py-1 rounded-t-lg border-x border-t border-sand bg-porcelain text-terracotta text-[11px] font-bold shadow-sm -mb-px whitespace-nowrap"
-                >
-                  <Flame className="w-3 h-3 shrink-0" strokeWidth={2.2} />
-                  <span>Draw Board</span>
-                </span>
-              </nav>
-
               <div className="relative" ref={priceWrapRef}>
                 <button
                   type="button"
@@ -4526,6 +4493,5 @@ const handleAddToWixCart = () => {
         ))}
       </div>
     </div>
-    
   );
 }
