@@ -2893,9 +2893,9 @@ export default function BurnAwayBoard() {
         }
       `}</style>
 
-      {/* ===================== FROZEN TOP SHELL: HEADER + CAKE PREVIEWER (8:2) ===================== */}
-      <div className="sticky top-0 z-30 bg-porcelain/95 backdrop-blur-md border-b border-sand shadow-editorial">
-        {/* Studio Header Bar */}
+     
+{/* ===================== TOP SHELL: HEADER + CAKE PREVIEWER (8:2) ===================== */}
+      <div className="relative z-30 bg-porcelain border-b border-sand shadow-editorial">        {/* Studio Header Bar */}
         <header className="relative z-40 border-b border-sand/70">
           <div className="max-w-[1440px] mx-auto px-3 sm:px-6 lg:px-8 py-2 sm:py-2.5 flex flex-wrap items-center justify-between gap-2">
             <div className="min-w-0 flex-1">
