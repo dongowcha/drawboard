@@ -171,7 +171,41 @@ function tintWithWhite(hex, ratio = 0.68) {
   const r = Math.round(((num >> 16) & 255) * (1 - ratio) + 255 * ratio);
   const g = Math.round(((num >> 8) & 255) * (1 - ratio) + 255 * ratio);
   const b = Math.round((num & 255) * (1 - ratio) + 255 * ratio);
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`.toUpperCase(); }  /** Auto pale base colour derived from the chosen piping colour for Style A Single Color */ function getPaleBaseColor(pipingHex) { const lower = String(pipingHex \vert{}\vert{} '').trim().toLowerCase(); if (!lower \vert{}\vert{} lower === WHITE_HEX.toLowerCase() \vert{}\vert{} lower === '#ffffff') { return WHITE_HEX; } return tintWithWhite(pipingHex, 0.68); }  /** Prefixes internal SVG defs IDs so the magnifier loupe SVG never collides with main viewer gradients/masks */ function prefixSvgIds(markup, prefix) { const ids = Array.from(new Set(Array.from(String(markup \vert{}\vert{} '').matchAll(/\bid="([^"]+)"/g), (m) => m[1]))); let out = String(markup \vert{}\vert{} ''); for (const id of ids) { const next = `${prefix}${id}`; out = out .split(`id="${id}"`).join(`id="${next}"`) .split(`url(#${id})`).join(`url(#${next})`) .split(`href="#${id}"`).join(`href="#${next}"`); } return out; }  const PALE_PALETTE_NAMES = Object.fromEntries( BUTTERCREAM_PALETTE.filter((p) => p.hex.toLowerCase() !== WHITE_HEX.toLowerCase()).map((p) => [ getPaleBaseColor(p.hex).toLowerCase(), `Pale ${p.name}`,
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`.toUpperCase();
+}
+
+/** Auto pale base colour derived from the chosen piping colour for Style A Single Color */
+function getPaleBaseColor(pipingHex) {
+  const lower = String(pipingHex || '').trim().toLowerCase();
+  if (!lower || lower === WHITE_HEX.toLowerCase() || lower === '#ffffff') {
+    return WHITE_HEX;
+  }
+  return tintWithWhite(pipingHex, 0.68);
+}
+
+/** Prefixes internal SVG defs IDs so the magnifier loupe SVG never collides with main viewer gradients/masks */
+function prefixSvgIds(markup, prefix) {
+  const ids = Array.from(
+    new Set(Array.from(String(markup || '').matchAll(/\bid="([^"]+)"/g), (m) => m[1]))
+  );
+  let out = String(markup || '');
+  for (const id of ids) {
+    const next = `${prefix}${id}`;
+    out = out
+      .split(`id="${id}"`)
+      .join(`id="${next}"`)
+      .split(`url(#${id})`)
+      .join(`url(#${next})`)
+      .split(`href="#${id}"`)
+      .join(`href="#${next}"`);
+  }
+  return out;
+}
+
+const PALE_PALETTE_NAMES = Object.fromEntries(
+  BUTTERCREAM_PALETTE.filter((p) => p.hex.toLowerCase() !== WHITE_HEX.toLowerCase()).map((p) => [
+    getPaleBaseColor(p.hex).toLowerCase(),
+    `Pale ${p.name}`,
   ])
 );
 
@@ -274,7 +308,25 @@ function shadeHex(hex, percent) {
   const r = Math.min(255, Math.max(0, ((num >> 16) & 255) + Math.round(2.55 * percent)));
   const g = Math.min(255, Math.max(0, ((num >> 8) & 255) + Math.round(2.55 * percent)));
   const b = Math.min(255, Math.max(0, (num & 255) + Math.round(2.55 * percent)));
-  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`; }  function getColorName(hex) { const target = String(hex \vert{}\vert{} '').toLowerCase(); const found = BUTTERCREAM_PALETTE.find((p) => p.hex.toLowerCase() === target); if (found) return found.name; if (PALE_PALETTE_NAMES[target]) return PALE_PALETTE_NAMES[target]; return target.toUpperCase(); }  function formatColorLabel(hex) { const raw = String(hex \vert{}\vert{} '').trim(); if (!raw) return '—'; const upper = raw.toUpperCase(); const lower = raw.toLowerCase(); const fromPalette = BUTTERCREAM_PALETTE.find((p) => p.hex.toLowerCase() === lower); const name = fromPalette?.name \vert{}\vert{} PALE_PALETTE_NAMES[lower] \vert{}\vert{} EXTRA_COLOR_NAMES[lower]; return name ? `${name} (${upper})` : `Custom (${upper})`;
+  return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+}
+
+function getColorName(hex) {
+  const target = String(hex || '').toLowerCase();
+  const found = BUTTERCREAM_PALETTE.find((p) => p.hex.toLowerCase() === target);
+  if (found) return found.name;
+  if (PALE_PALETTE_NAMES[target]) return PALE_PALETTE_NAMES[target];
+  return target.toUpperCase();
+}
+
+function formatColorLabel(hex) {
+  const raw = String(hex || '').trim();
+  if (!raw) return '—';
+  const upper = raw.toUpperCase();
+  const lower = raw.toLowerCase();
+  const fromPalette = BUTTERCREAM_PALETTE.find((p) => p.hex.toLowerCase() === lower);
+  const name = fromPalette?.name || PALE_PALETTE_NAMES[lower] || EXTRA_COLOR_NAMES[lower];
+  return name ? `${name} (${upper})` : `Custom (${upper})`;
 }
 
 /** Fetches & base64-inlines only the Google Fonts used on the cake so SVG-to-PNG renders exact typography */
@@ -285,7 +337,8 @@ async function buildEmbeddedFontCss(fontNames) {
   if (embeddedFontCssCache.has(cacheKey)) return embeddedFontCssCache.get(cacheKey);
 
   try {
-    const query = unique.map((f) => `family=${GOOGLE_FONT_SPECS[f]}`).join('&'); const cssRes = await fetch(`https://fonts.googleapis.com/css2?${query}&display=swap`);
+    const query = unique.map((f) => `family=${GOOGLE_FONT_SPECS[f]}`).join('&');
+    const cssRes = await fetch(`https://fonts.googleapis.com/css2?${query}&display=swap`);
     if (!cssRes.ok) return '';
     let cssText = await cssRes.text();
 
@@ -346,9 +399,16 @@ function getFirstDayOfMonth(year, month) {
 }
 
 function toIsoDate(year, month, day) {
-  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`; }  function ordinalSuffix(d) { const n = Number(d); if (n \% 100 >= 11 && n \% 100 <= 13) return `${n}th`;
-  if (n % 10 === 1) return `${n}st`; if (n \% 10 === 2) return `${n}nd`;
-  if (n % 10 === 3) return `${n}rd`; return `${n}th`;
+  return `${year}-${String(month + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
+}
+
+function ordinalSuffix(d) {
+  const n = Number(d);
+  if (n % 100 >= 11 && n % 100 <= 13) return `${n}th`;
+  if (n % 10 === 1) return `${n}st`;
+  if (n % 10 === 2) return `${n}nd`;
+  if (n % 10 === 3) return `${n}rd`;
+  return `${n}th`;
 }
 
 // ---------- Parametric Geometry & Arc-Length Samplers ----------
@@ -369,9 +429,86 @@ function buildHeartPath(cx, cy, scale, steps = 80) {
   for (let i = 0; i <= steps; i++) {
     const t = (i / steps) * Math.PI * 2;
     const p = heartPoint(t, cx, cy, scale);
-    d += i === 0 ? `M ${p.x.toFixed(1)}${p.y.toFixed(1)}` : ` L ${p.x.toFixed(1)}${p.y.toFixed(1)}`;
+    d += i === 0 ? `M ${p.x.toFixed(1)} ${p.y.toFixed(1)}` : ` L ${p.x.toFixed(1)} ${p.y.toFixed(1)}`;
   }
-  return `${d} Z`; }  function sampleCirclePath(cx, cy, radius, count) { const pts = []; for (let i = 0; i < count; i++) { const a = (i / count) * Math.PI * 2 - Math.PI / 2; const x = cx + Math.cos(a) * radius; const y = cy + Math.sin(a) * radius; const deg = ((a + Math.PI / 2) * 180) / Math.PI; pts.push({ x, y, deg }); } return pts; }  /** Uniform arc-length sampling along Heart contour so piping units stay evenly spaced */ function sampleHeartPath(cx, cy, scale, count) { const denseN = 360; const dense = []; const cumLen = [0]; for (let i = 0; i <= denseN; i++) { const t = (i / denseN) * Math.PI * 2; const p = heartPoint(t, cx, cy, scale); dense.push(p); if (i > 0) { const prev = dense[i - 1]; cumLen.push(cumLen[i - 1] + Math.hypot(p.x - prev.x, p.y - prev.y)); } } const totalLen = cumLen[denseN]; const pts = []; let cursor = 0;  for (let i = 0; i < count; i++) { const target = (i / count) * totalLen; while (cursor < denseN - 1 && cumLen[cursor + 1] < target) cursor++; const segLen = Math.max(0.0001, cumLen[cursor + 1] - cumLen[cursor]); const f = (target - cumLen[cursor]) / segLen; const p0 = dense[cursor]; const p1 = dense[cursor + 1]; const x = p0.x + (p1.x - p0.x) * f; const y = p0.y + (p1.y - p0.y) * f; const deg = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI; pts.push({ x, y, deg }); } return pts; }  function sampleSideArc(leftX, rightX, baseY, sag, count) { const pts = []; for (let i = 0; i < count; i++) { const u = count === 1 ? 0.5 : i / (count - 1); const x = leftX + u * (rightX - leftX); const y = baseY + Math.sin(u * Math.PI) * sag; const dyDu = Math.cos(u * Math.PI) * Math.PI * sag; const dxDu = rightX - leftX; const deg = (Math.atan2(dyDu, dxDu) * 180) / Math.PI; pts.push({ x, y, deg }); } return pts; }  function buildBurnPath(cx, cy, radius, steps = 56) { if (radius <= 0.5) return ''; let d = ''; for (let i = 0; i <= steps; i++) { const t = (i / steps) * Math.PI * 2; const wobble = 1 + 0.065 * Math.sin(5 * t + 0.4) + 0.045 * Math.cos(8 * t - 0.8) + 0.025 * Math.sin(13 * t); const r = radius * wobble; const x = cx + Math.cos(t) * r; const y = cy + Math.sin(t) * r; d += i === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`; } return `${d} Z`;
+  return `${d} Z`;
+}
+
+function sampleCirclePath(cx, cy, radius, count) {
+  const pts = [];
+  for (let i = 0; i < count; i++) {
+    const a = (i / count) * Math.PI * 2 - Math.PI / 2;
+    const x = cx + Math.cos(a) * radius;
+    const y = cy + Math.sin(a) * radius;
+    const deg = ((a + Math.PI / 2) * 180) / Math.PI;
+    pts.push({ x, y, deg });
+  }
+  return pts;
+}
+
+/** Uniform arc-length sampling along Heart contour so piping units stay evenly spaced */
+function sampleHeartPath(cx, cy, scale, count) {
+  const denseN = 360;
+  const dense = [];
+  const cumLen = [0];
+  for (let i = 0; i <= denseN; i++) {
+    const t = (i / denseN) * Math.PI * 2;
+    const p = heartPoint(t, cx, cy, scale);
+    dense.push(p);
+    if (i > 0) {
+      const prev = dense[i - 1];
+      cumLen.push(cumLen[i - 1] + Math.hypot(p.x - prev.x, p.y - prev.y));
+    }
+  }
+  const totalLen = cumLen[denseN];
+  const pts = [];
+  let cursor = 0;
+
+  for (let i = 0; i < count; i++) {
+    const target = (i / count) * totalLen;
+    while (cursor < denseN - 1 && cumLen[cursor + 1] < target) cursor++;
+    const segLen = Math.max(0.0001, cumLen[cursor + 1] - cumLen[cursor]);
+    const f = (target - cumLen[cursor]) / segLen;
+    const p0 = dense[cursor];
+    const p1 = dense[cursor + 1];
+    const x = p0.x + (p1.x - p0.x) * f;
+    const y = p0.y + (p1.y - p0.y) * f;
+    const deg = (Math.atan2(p1.y - p0.y, p1.x - p0.x) * 180) / Math.PI;
+    pts.push({ x, y, deg });
+  }
+  return pts;
+}
+
+function sampleSideArc(leftX, rightX, baseY, sag, count) {
+  const pts = [];
+  for (let i = 0; i < count; i++) {
+    const u = count === 1 ? 0.5 : i / (count - 1);
+    const x = leftX + u * (rightX - leftX);
+    const y = baseY + Math.sin(u * Math.PI) * sag;
+    const dyDu = Math.cos(u * Math.PI) * Math.PI * sag;
+    const dxDu = rightX - leftX;
+    const deg = (Math.atan2(dyDu, dxDu) * 180) / Math.PI;
+    pts.push({ x, y, deg });
+  }
+  return pts;
+}
+
+function buildBurnPath(cx, cy, radius, steps = 56) {
+  if (radius <= 0.5) return '';
+  let d = '';
+  for (let i = 0; i <= steps; i++) {
+    const t = (i / steps) * Math.PI * 2;
+    const wobble =
+      1 +
+      0.065 * Math.sin(5 * t + 0.4) +
+      0.045 * Math.cos(8 * t - 0.8) +
+      0.025 * Math.sin(13 * t);
+    const r = radius * wobble;
+    const x = cx + Math.cos(t) * r;
+    const y = cy + Math.sin(t) * r;
+    d += i === 0 ? `M ${x.toFixed(1)} ${y.toFixed(1)}` : ` L ${x.toFixed(1)} ${y.toFixed(1)}`;
+  }
+  return `${d} Z`;
 }
 
 // ---------- 8 Specific Piped Border Renderers ----------
@@ -387,7 +524,7 @@ function renderStarRosette(x, y, r, color) {
     const rad = i % 2 === 0 ? r : r * 0.46;
     const px = x + Math.cos(a) * rad;
     const py = y + Math.sin(a) * rad;
-    d += i === 0 ? `M ${px.toFixed(1)}${py.toFixed(1)}` : ` L ${px.toFixed(1)}${py.toFixed(1)}`;
+    d += i === 0 ? `M ${px.toFixed(1)} ${py.toFixed(1)}` : ` L ${px.toFixed(1)} ${py.toFixed(1)}`;
   }
   d += ' Z';
   return `
@@ -407,20 +544,20 @@ function renderVerticalE08Drop(x, y, scale, color) {
     <g transform="translate(${x.toFixed(1)},${y.toFixed(1)})">
       <circle cx="0" cy="${(s * 0.55).toFixed(1)}" r="${(s * 1.1).toFixed(1)}" fill="transparent"/>
       <path d="M 0 ${(-s * 0.42).toFixed(1)}
-               C ${(s * 0.72).toFixed(1)}${(-s * 0.32).toFixed(1)}, ${(s * 0.96).toFixed(1)}${(s * 0.34).toFixed(1)}, ${(s * 0.42).toFixed(1)}${(s * 0.88).toFixed(1)}
+               C ${(s * 0.72).toFixed(1)} ${(-s * 0.32).toFixed(1)}, ${(s * 0.96).toFixed(1)} ${(s * 0.34).toFixed(1)}, ${(s * 0.42).toFixed(1)} ${(s * 0.88).toFixed(1)}
                L 0 ${(s * 1.48).toFixed(1)}
-               L ${(-s * 0.42).toFixed(1)}${(s * 0.88).toFixed(1)}
-               C ${(-s * 0.96).toFixed(1)} ${(s * 0.34).toFixed(1)},${(-s * 0.72).toFixed(1)} ${(-s * 0.32).toFixed(1)}, 0${(-s * 0.42).toFixed(1)} Z"
+               L ${(-s * 0.42).toFixed(1)} ${(s * 0.88).toFixed(1)}
+               C ${(-s * 0.96).toFixed(1)} ${(s * 0.34).toFixed(1)}, ${(-s * 0.72).toFixed(1)} ${(-s * 0.32).toFixed(1)}, 0 ${(-s * 0.42).toFixed(1)} Z"
         fill="${color}" stroke="${dark}" stroke-width="0.88" stroke-linejoin="round"/>
-      <path d="M ${(-s * 0.46).toFixed(1)}${(s * 0.04).toFixed(1)} Q ${(-s * 0.34).toFixed(1)}${(s * 0.66).toFixed(1)} ${(-s * 0.08).toFixed(1)}${(s * 1.24).toFixed(1)}"
+      <path d="M ${(-s * 0.46).toFixed(1)} ${(s * 0.04).toFixed(1)} Q ${(-s * 0.34).toFixed(1)} ${(s * 0.66).toFixed(1)} ${(-s * 0.08).toFixed(1)} ${(s * 1.24).toFixed(1)}"
         fill="none" stroke="${dark}" stroke-width="0.85" stroke-linecap="round"/>
-      <path d="M ${(s * 0.46).toFixed(1)}${(s * 0.04).toFixed(1)} Q ${(s * 0.34).toFixed(1)}${(s * 0.66).toFixed(1)} ${(s * 0.08).toFixed(1)}${(s * 1.24).toFixed(1)}"
+      <path d="M ${(s * 0.46).toFixed(1)} ${(s * 0.04).toFixed(1)} Q ${(s * 0.34).toFixed(1)} ${(s * 0.66).toFixed(1)} ${(s * 0.08).toFixed(1)} ${(s * 1.24).toFixed(1)}"
         fill="none" stroke="${dark}" stroke-width="0.85" stroke-linecap="round"/>
       <path d="M 0 ${(-s * 0.24).toFixed(1)} L 0 ${(s * 1.32).toFixed(1)}"
         fill="none" stroke="${deep}" stroke-width="0.85" stroke-linecap="round" opacity="0.8"/>
-      <path d="M ${(-s * 0.24).toFixed(1)}${(-s * 0.14).toFixed(1)} Q ${(-s * 0.22).toFixed(1)}${(s * 0.46).toFixed(1)} ${(-s * 0.04).toFixed(1)}${(s * 1.05).toFixed(1)}"
+      <path d="M ${(-s * 0.24).toFixed(1)} ${(-s * 0.14).toFixed(1)} Q ${(-s * 0.22).toFixed(1)} ${(s * 0.46).toFixed(1)} ${(-s * 0.04).toFixed(1)} ${(s * 1.05).toFixed(1)}"
         fill="none" stroke="${light}" stroke-width="1.15" stroke-linecap="round"/>
-      <path d="M ${(s * 0.24).toFixed(1)}${(-s * 0.14).toFixed(1)} Q ${(s * 0.22).toFixed(1)}${(s * 0.46).toFixed(1)} ${(s * 0.04).toFixed(1)}${(s * 1.05).toFixed(1)}"
+      <path d="M ${(s * 0.24).toFixed(1)} ${(-s * 0.14).toFixed(1)} Q ${(s * 0.22).toFixed(1)} ${(s * 0.46).toFixed(1)} ${(s * 0.04).toFixed(1)} ${(s * 1.05).toFixed(1)}"
         fill="none" stroke="${light}" stroke-width="1.05" stroke-linecap="round"/>
     </g>`;
 }
@@ -436,24 +573,23 @@ function renderShellUnits(pts, size, color) {
     .map(
       (p) => `
       <g transform="translate(${p.x.toFixed(1)},${p.y.toFixed(1)}) rotate(${p.deg.toFixed(1)})">
-        <path d="M ${(-s * 0.92).toFixed(1)}${(s * 0.22).toFixed(1)}
-                 C ${(-s * 0.96).toFixed(1)}${(-s * 0.72).toFixed(1)}, ${(-s * 0.12).toFixed(1)}${(-s * 0.92).toFixed(1)}, ${(s * 0.42).toFixed(1)}${(-s * 0.36).toFixed(1)}
-                 C ${(s * 0.78).toFixed(1)}${(s * 0.02).toFixed(1)}, ${(s * 1.02).toFixed(1)}${(s * 0.22).toFixed(1)}, ${(s * 0.92).toFixed(1)}${(s * 0.44).toFixed(1)}
-                 C ${(s * 0.34).toFixed(1)}${(s * 0.56).toFixed(1)}, ${(-s * 0.68).toFixed(1)}${(s * 0.54).toFixed(1)}, ${(-s * 0.92).toFixed(1)}${(s * 0.22).toFixed(1)} Z"
+        <path d="M ${(-s * 0.92).toFixed(1)} ${(s * 0.22).toFixed(1)}
+                 C ${(-s * 0.96).toFixed(1)} ${(-s * 0.72).toFixed(1)}, ${(-s * 0.12).toFixed(1)} ${(-s * 0.92).toFixed(1)}, ${(s * 0.42).toFixed(1)} ${(-s * 0.36).toFixed(1)}
+                 C ${(s * 0.78).toFixed(1)} ${(s * 0.02).toFixed(1)}, ${(s * 1.02).toFixed(1)} ${(s * 0.22).toFixed(1)}, ${(s * 0.92).toFixed(1)} ${(s * 0.44).toFixed(1)}
+                 C ${(s * 0.34).toFixed(1)} ${(s * 0.56).toFixed(1)}, ${(-s * 0.68).toFixed(1)} ${(s * 0.54).toFixed(1)}, ${(-s * 0.92).toFixed(1)} ${(s * 0.22).toFixed(1)} Z"
           fill="${color}" stroke="${dark}" stroke-width="0.82" stroke-linejoin="round"/>
-        <path d="M ${(-s * 0.68).toFixed(1)}${(-s * 0.12).toFixed(1)} C ${(-s * 0.18).toFixed(1)}${(-s * 0.62).toFixed(1)}, ${(s * 0.32).toFixed(1)}${(-s * 0.28).toFixed(1)}, ${(s * 0.74).toFixed(1)}${(s * 0.24).toFixed(1)}"
+        <path d="M ${(-s * 0.68).toFixed(1)} ${(-s * 0.12).toFixed(1)} C ${(-s * 0.18).toFixed(1)} ${(-s * 0.62).toFixed(1)}, ${(s * 0.32).toFixed(1)} ${(-s * 0.28).toFixed(1)}, ${(s * 0.74).toFixed(1)} ${(s * 0.24).toFixed(1)}"
           fill="none" stroke="${light}" stroke-width="1.15" stroke-linecap="round"/>
-        <path d="M ${(-s * 0.66).toFixed(1)}${(s * 0.08).toFixed(1)} C ${(-s * 0.14).toFixed(1)}${(-s * 0.34).toFixed(1)}, ${(s * 0.34).toFixed(1)}${(-s * 0.06).toFixed(1)}, ${(s * 0.76).toFixed(1)}${(s * 0.32).toFixed(1)}"
+        <path d="M ${(-s * 0.66).toFixed(1)} ${(s * 0.08).toFixed(1)} C ${(-s * 0.14).toFixed(1)} ${(-s * 0.34).toFixed(1)}, ${(s * 0.34).toFixed(1)} ${(-s * 0.06).toFixed(1)}, ${(s * 0.76).toFixed(1)} ${(s * 0.32).toFixed(1)}"
           fill="none" stroke="${dark}" stroke-width="0.9" stroke-linecap="round"/>
-        <path d="M ${(-s * 0.56).toFixed(1)}${(s * 0.28).toFixed(1)} C ${(-s * 0.08).toFixed(1)}${(-s * 0.04).toFixed(1)}, ${(s * 0.32).toFixed(1)}${(s * 0.14).toFixed(1)}, ${(s * 0.68).toFixed(1)}${(s * 0.38).toFixed(1)}"
+        <path d="M ${(-s * 0.56).toFixed(1)} ${(s * 0.28).toFixed(1)} C ${(-s * 0.08).toFixed(1)} ${(-s * 0.04).toFixed(1)}, ${(s * 0.32).toFixed(1)} ${(s * 0.14).toFixed(1)}, ${(s * 0.68).toFixed(1)} ${(s * 0.38).toFixed(1)}"
           fill="none" stroke="${light}" stroke-width="0.85" stroke-linecap="round"/>
-        <path d="M ${(-s * 0.36).toFixed(1)}${(s * 0.38).toFixed(1)} Q ${(s * 0.12).toFixed(1)}${(s * 0.24).toFixed(1)} ${(s * 0.56).toFixed(1)}${(s * 0.42).toFixed(1)}"
+        <path d="M ${(-s * 0.36).toFixed(1)} ${(s * 0.38).toFixed(1)} Q ${(s * 0.12).toFixed(1)} ${(s * 0.24).toFixed(1)} ${(s * 0.56).toFixed(1)} ${(s * 0.42).toFixed(1)}"
           fill="none" stroke="${deep}" stroke-width="0.65" opacity="0.7" stroke-linecap="round"/>
       </g>`
     )
     .join('');
 }
-
 /** 2. Rope Border (#17 Open Star Nozzle) */
 function renderRopeUnits(pts, size, color) {
   const dark = shadeHex(color, -22);
