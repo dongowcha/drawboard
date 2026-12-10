@@ -1,13 +1,10 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { BrowserRouter } from 'react-router-dom';
-import BurnAwayBoard from './burnawayboard.jsx';
+import BurnAwayBoard from './BurnAwayBoard';
 import './index.css';
 
 ReactDOM.createRoot(document.getElementById('root')).render(
   <React.StrictMode>
-    <BrowserRouter>
-      <BurnAwayBoard />
-    </BrowserRouter>
+    <BurnAwayBoard />
   </React.StrictMode>
 );
