@@ -4431,8 +4431,8 @@ export default function BurnAwayBoard() {
         </div>
       </main>
 
-      {/* ===================== STICKY EXPORT & SUMMARY BAR ===================== */}
-      <footer className="fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-sand shadow-[0_-6px_24px_rgba(43,38,35,0.08)]">
+     {/* ===================== FROZEN FOOTER BAR ===================== */}
+      <footer className="fixed bottom-0 inset-x-0 z-40 bg-white/95 backdrop-blur-md border-t border-sand shadow-[0_-6px_24px_rgba(43,38,35,0.08)]">
         <div className="max-w-[1440px] mx-auto px-4 sm:px-6 lg:px-8 py-3 flex flex-wrap items-center justify-between gap-2.5">
           <div className="flex items-center gap-3 sm:gap-4 min-w-0">
             <div>
@@ -4455,26 +4455,8 @@ export default function BurnAwayBoard() {
           <div className="flex items-center gap-2 ml-auto">
             <button
               type="button"
-              onClick={handleCopySpec}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2.5 rounded-xl border border-sand bg-porcelain hover:border-terracotta hover:bg-terracotta-soft/30 text-xs sm:text-sm font-semibold text-espresso transition"
-            >
-              <Copy className="w-4 h-4 text-terracotta shrink-0" />
-              <span>Copy WhatsApp Summary</span>
-            </button>
-
-            <button
-              type="button"
-              onClick={handleDownloadPng}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-terracotta hover:bg-terracotta-dark text-white text-xs sm:text-sm font-semibold shadow-sm transition"
-            >
-              <Download className="w-4 h-4 shrink-0" />
-              <span>Download PNG Spec</span>
-            </button>
-
-            <button
-              type="button"
               onClick={handleAddToWixCart}
-              className="inline-flex items-center gap-1.5 px-3.5 sm:px-4 py-2.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
+              className="inline-flex items-center gap-1.5 px-4 sm:px-5 py-2.5 rounded-xl bg-espresso hover:bg-espresso/90 text-white text-xs sm:text-sm font-semibold shadow-sm transition"
             >
               <ShoppingCart className="w-4 h-4 shrink-0" />
               <span>Add to Cart</span>
